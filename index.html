@@ -12,6 +12,9 @@
     #target { position: fixed; top: 14px; right: 14px; width: 110px; opacity: .35; z-index: 9998; pointer-events: none; border-radius: 4px; transition: opacity .4s; }
     #gestures { position: fixed; top: 50%; left: 0; right: 0; transform: translateY(-50%); text-align: center; color: #fff; font-size: 18px; text-shadow: 0 1px 4px #000; z-index: 9998; pointer-events: none; transition: opacity .6s; opacity: 0; }
     .hide { opacity: 0 !important; }
+    #calib { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 9999; background: rgba(0,0,0,.65); color: #fff; font-size: 13px; padding: 8px; border-radius: 8px; }
+    #calib label { display: block; margin: 4px 0; }
+    #calib input { width: 100%; }
   </style>
 </head>
 <body>
@@ -19,65 +22,88 @@
   <div id="status">Apunta a la imagen:</div>
   <div id="gestures">Gira con un dedo · pellizca para hacer zoom</div>
 
+  <div id="calib">
+    <label>Horizontal (x): <span id="vx">0</span><input id="sx" type="range" min="-400" max="400" value="0"></label>
+    <label>Vertical (y): <span id="vy">0</span><input id="sy" type="range" min="-400" max="400" value="0"></label>
+    <label>Tamaño (s): <span id="vs">140</span><input id="ss" type="range" min="20" max="400" value="140"></label>
+  </div>
+
   <script>
-    // estado compartido: si la imagen está detectada
     window.arState = { found: false };
 
-    // componente: normaliza el modelo, aplica girar, zoom y pulso
+    // ---------- calibración: posición y tamaño desde los controles ----------
+    var sx = document.getElementById('sx');
+    var sy = document.getElementById('sy');
+    var ss = document.getElementById('ss');
+    var modelBase = null; // { obj, center, maxDim }
+
+    function applyCalib() {
+      document.getElementById('vx').textContent = sx.value;
+      document.getElementById('vy').textContent = sy.value;
+      document.getElementById('vs').textContent = ss.value;
+      var ent = document.getElementById('model');
+      if (ent && ent.object3D) ent.object3D.position.set(+sx.value, +sy.value, 0);
+      if (modelBase) {
+        var s = +ss.value / modelBase.maxDim;
+        modelBase.obj.scale.setScalar(s);
+        modelBase.obj.position.copy(modelBase.center).multiplyScalar(-s);
+      }
+    }
+    [sx, sy, ss].forEach(function (el) { el.addEventListener('input', applyCalib); });
+    // que tocar los controles no mueva el modelo con los gestos
+    document.getElementById('calib').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+
+    // ---------- componente: gestos y pulso ----------
     AFRAME.registerComponent('touch-model', {
       init: function () {
+        var self = this;
         this.rotX = 0; this.rotY = 0; this.userScale = 1;
         this.pointers = new Map();
         this.pinchBase = 0; this.pinchStart = 1;
         this.lastInteraction = -Infinity;
         this.pulseWeight = 0;
-        var q = new URLSearchParams(window.location.search);
-        this.el.object3D.position.set(parseFloat(q.get('x')) || 0, parseFloat(q.get('y')) || 0, 0);
 
-        var self = this;
         this.el.addEventListener('model-loaded', function (e) {
           var obj = e.detail.model;
           var box = new AFRAME.THREE.Box3().setFromObject(obj);
           var size = box.getSize(new AFRAME.THREE.Vector3());
           var center = box.getCenter(new AFRAME.THREE.Vector3());
-          var target = parseFloat(new URLSearchParams(window.location.search).get('s')) || 140;
-          var s = target / Math.max(size.x, size.y, size.z);
-          obj.scale.setScalar(s);
-          obj.position.copy(center).multiplyScalar(-s);
+          modelBase = { obj: obj, center: center, maxDim: Math.max(size.x, size.y, size.z) };
+          applyCalib();
         });
 
         var now = function () { return performance.now() / 1000; };
-        var self2 = this;
 
         document.addEventListener('pointerdown', function (e) {
-          self2.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-          if (self2.pointers.size === 2) {
-            var p = Array.from(self2.pointers.values());
-            self2.pinchBase = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
-            self2.pinchStart = self2.userScale;
+          if (e.target.closest && e.target.closest('#calib')) return;
+          self.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (self.pointers.size === 2) {
+            var p = Array.from(self.pointers.values());
+            self.pinchBase = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+            self.pinchStart = self.userScale;
           }
-          self2.lastInteraction = now();
+          self.lastInteraction = now();
         });
 
         document.addEventListener('pointermove', function (e) {
-          if (!self2.pointers.has(e.pointerId)) return;
-          var prev = self2.pointers.get(e.pointerId);
+          if (!self.pointers.has(e.pointerId)) return;
+          var prev = self.pointers.get(e.pointerId);
           var cur = { x: e.clientX, y: e.clientY };
-          self2.pointers.set(e.pointerId, cur);
-          if (self2.pointers.size === 1) {
-            self2.rotY += (cur.x - prev.x) * 0.01;
-            self2.rotX = Math.max(-1.4, Math.min(1.4, self2.rotX + (cur.y - prev.y) * 0.01));
-          } else if (self2.pointers.size === 2 && self2.pinchBase > 0) {
-            var p = Array.from(self2.pointers.values());
+          self.pointers.set(e.pointerId, cur);
+          if (self.pointers.size === 1) {
+            self.rotY += (cur.x - prev.x) * 0.01;
+            self.rotX = Math.max(-1.4, Math.min(1.4, self.rotX + (cur.y - prev.y) * 0.01));
+          } else if (self.pointers.size === 2 && self.pinchBase > 0) {
+            var p = Array.from(self.pointers.values());
             var d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
-            self2.userScale = Math.max(0.3, Math.min(4, self2.pinchStart * d / self2.pinchBase));
+            self.userScale = Math.max(0.3, Math.min(4, self.pinchStart * d / self.pinchBase));
           }
-          self2.lastInteraction = now();
+          self.lastInteraction = now();
         });
 
         var end = function (e) {
-          self2.pointers.delete(e.pointerId);
-          self2.lastInteraction = now();
+          self.pointers.delete(e.pointerId);
+          self.lastInteraction = now();
         };
         document.addEventListener('pointerup', end);
         document.addEventListener('pointercancel', end);
@@ -93,7 +119,7 @@
       }
     });
 
-    // mostrar y ocultar el texto y la textura según la detección
+    // ---------- detección ----------
     var gestureTimer = null;
     function onFound() {
       window.arState.found = true;
@@ -110,7 +136,6 @@
       document.getElementById('target').classList.remove('hide');
       document.getElementById('gestures').style.opacity = '0';
     }
-
     window.addEventListener('load', function () {
       var nft = document.getElementById('nft');
       nft.addEventListener('markerFound', onFound);
@@ -137,6 +162,7 @@
       <a-light type="directional" intensity="1.5" position="2 3 4"></a-light>
 
       <a-entity
+        id="model"
         touch-model
         gltf-model="./cordoba4200.glb">
       </a-entity>
