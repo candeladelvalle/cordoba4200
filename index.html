@@ -38,7 +38,7 @@
           var box = new AFRAME.THREE.Box3().setFromObject(obj);
           var size = box.getSize(new AFRAME.THREE.Vector3());
           var center = box.getCenter(new AFRAME.THREE.Vector3());
-          var s = 140 / Math.max(size.x, size.y, size.z);
+          var s = 300 / Math.max(size.x, size.y, size.z);
           obj.scale.setScalar(s);
           obj.position.copy(center).multiplyScalar(-s);
         });
@@ -135,6 +135,7 @@
 
       <a-entity
         touch-model
+        position="362 512 0"
         gltf-model="./cordoba4200.glb">
       </a-entity>
     </a-nft>
