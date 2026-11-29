@@ -31,6 +31,8 @@
         this.pinchBase = 0; this.pinchStart = 1;
         this.lastInteraction = -Infinity;
         this.pulseWeight = 0;
+        var q = new URLSearchParams(window.location.search);
+        this.el.object3D.position.set(parseFloat(q.get('x')) || 0, parseFloat(q.get('y')) || 0, 0);
 
         var self = this;
         this.el.addEventListener('model-loaded', function (e) {
@@ -38,7 +40,8 @@
           var box = new AFRAME.THREE.Box3().setFromObject(obj);
           var size = box.getSize(new AFRAME.THREE.Vector3());
           var center = box.getCenter(new AFRAME.THREE.Vector3());
-          var s = 140 / Math.max(size.x, size.y, size.z);
+          var target = parseFloat(new URLSearchParams(window.location.search).get('s')) || 140;
+          var s = target / Math.max(size.x, size.y, size.z);
           obj.scale.setScalar(s);
           obj.position.copy(center).multiplyScalar(-s);
         });
@@ -135,7 +138,6 @@
 
       <a-entity
         touch-model
-        position="362 512 0"
         gltf-model="./cordoba4200.glb">
       </a-entity>
     </a-nft>
