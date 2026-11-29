@@ -92,7 +92,7 @@ arSource.init(() => {
 
 function initContext() {
   arContext = new THREEx.ArToolkitContext({
-    cameraParametersUrl: './camera_para.dat',
+    cameraParametersUrl: 'https://candeladelvalle.github.io/cordoba4200/camera_para.dat',
     detectionMode: 'mono',
   });
   arContext.init(() => {
@@ -102,7 +102,7 @@ function initContext() {
   // descriptores NFT: ./descriptors/cordoba.fset, .fset3 e .iset
   new THREEx.ArMarkerControls(arContext, markerRoot, {
     type: 'nft',
-    descriptorsUrl: './descriptors/Folleto-Prueba2-1',
+    descriptorsUrl: 'https://candeladelvalle.github.io/cordoba4200/descriptors/Folleto-Prueba2-1',
     changeMatrixMode: 'modelViewMatrix',
   });
 }
